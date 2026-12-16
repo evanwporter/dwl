@@ -327,6 +327,7 @@ static void destroykeyboardgroup(struct wl_listener *listener, void *data);
 static Monitor *dirtomon(enum wlr_direction dir);
 static void drawbar(Monitor *m);
 static void drawbars(void);
+static int drawstatus(Monitor *m, int x, int draw);
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg, int hid);
@@ -464,7 +465,7 @@ static struct wlr_box sgeom;
 static struct wl_list mons;
 static Monitor *selmon;
 
-static char stext[256];
+static char stext[2048];
 static struct wl_event_source *status_event_source;
 
 static const struct wlr_buffer_impl buffer_impl = {
@@ -822,7 +823,7 @@ buttonpress(struct wl_listener *listener, void *data)
 				arg.ui = 1 << i;
 			} else if (cx < x + TEXTW(selmon, selmon->ltsymbol))
 				click = ClkLtSymbol;
-			else if (cx > selmon->b.width - (TEXTW(selmon, stext) - selmon->lrpad + 2)) {
+			else if (cx > selmon->b.width - (drawstatus(selmon, 0, 0) + 2)) {
 				click = ClkStatus;
 			} else {
                 int nvis = selmon->b.bt;
@@ -1633,6 +1634,43 @@ dirtomon(enum wlr_direction dir)
 	return selmon;
 }
 
+int
+drawstatus(Monitor *m, int x, int draw)
+{
+	char text[sizeof(stext)];
+	uint32_t scheme[3];
+	unsigned int color;
+	size_t len = 0;
+	int start = x, width;
+	const char *p = stext;
+
+	memcpy(scheme, colors[SchemeNorm], sizeof(scheme));
+	for (;;) {
+		int colorcode = p[0] == '^' && (p[1] == 'c' || p[1] == 'b')
+				&& p[2] == '#' && strlen(p) >= 10 && p[9] == '^'
+				&& sscanf(p + 3, "%6x", &color) == 1;
+		if (!*p || colorcode) {
+			if (len) {
+				text[len] = '\0';
+				width = drwl_font_getwidth(m->drw, text);
+				if (draw) {
+					drwl_setscheme(m->drw, scheme);
+					drwl_text(m->drw, x, 0, width, m->b.height, 0, text, 0);
+				}
+				x += width;
+				len = 0;
+			}
+			if (!*p)
+				break;
+			scheme[p[1] == 'c' ? 0 : 1] = (color << 8) | 0xff;
+			p += 10;
+		} else {
+			text[len++] = *p++;
+		}
+	}
+	return x - start;
+}
+
 void
 drawbar(Monitor *m)
 {
@@ -1650,9 +1688,8 @@ drawbar(Monitor *m)
 
 	/* draw status first so it can be overdrawn by tags later */
 	if (m == selmon) { /* status is only drawn on selected monitor */
-		drwl_setscheme(m->drw, colors[SchemeNorm]);
-		tw = TEXTW(m, stext) - m->lrpad + 2; /* 2px right padding */
-		drwl_text(m->drw, m->b.width - tw, 0, tw, m->b.height, 0, stext, 0);
+		tw = drawstatus(m, 0, 0) + 2;
+		drawstatus(m, m->b.width - tw, 1);
 	}
 
 	wl_list_for_each(c, &clients, link) {
@@ -3124,28 +3161,36 @@ swallow(Client *c, Client *toswallow)
 int
 statusin(int fd, unsigned int mask, void *data)
 {
-	char status[256];
+	static char status[sizeof(stext)];
+	static size_t len;
+	char buf[1024];
 	ssize_t n;
+	int updated = 0;
 
 	if (mask & WL_EVENT_ERROR)
 		die("status in event error");
-	if (mask & WL_EVENT_HANGUP)
-		wl_event_source_remove(status_event_source);
-
-	n = read(fd, status, sizeof(status) - 1);
+	n = read(fd, buf, sizeof(buf));
 	if (n < 0) {
 		if (errno != EWOULDBLOCK)
 			die("read:");
 		return 0;
 	}
-	if (n == 0)
+	if (n == 0) {
+		wl_event_source_remove(status_event_source);
 		return 0;
-
-	status[n] = '\0';
-	status[strcspn(status, "\n")] = '\0';
-
-	strncpy(stext, status, sizeof(stext));
-	drawbars();
+	}
+	for (ssize_t i = 0; i < n; i++) {
+		if (buf[i] == '\n') {
+			status[len] = '\0';
+			memcpy(stext, status, len + 1);
+			len = 0;
+			updated = 1;
+		} else if (len < sizeof(status) - 1) {
+			status[len++] = buf[i];
+		}
+	}
+	if (updated)
+		drawbars();
 
 	return 0;
 }
