@@ -163,6 +163,7 @@ static const Key keys[] = {
 	{ 0, XKB_KEY_XF86AudioMute,         spawn, SHCMD("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") },
 	{ 0, XKB_KEY_XF86AudioMicMute,      spawn, SHCMD("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") },
 	{ MODKEY,                    XKB_KEY_space,       spawn,            {.v = menucmd} },
+	{ MODKEY,                    XKB_KEY_p,           spawn,            SHCMD("powermenu") },
 	{ MODKEY,                    XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ MODKEY,                    XKB_KEY_b,           togglebar,        {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstackvis,    {.i = +1} },
