@@ -10,6 +10,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <strings.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -1721,6 +1722,9 @@ drawbar(Monitor *m)
             int remainder = w % n;
             int tabw;
             int idx = 0;
+            int iconw, pad;
+            const char *icon, *appid;
+            size_t j;
 
             wl_list_for_each(c, &clients, link) {
                 if (!VISIBLE(c, m))
@@ -1733,7 +1737,24 @@ drawbar(Monitor *m)
                     drwl_setscheme(m->drw, colors[SchemeNorm]);
 		        tabw = base + (idx < remainder ? 1 : 0);
 		        idx++;
-                drwl_text(m->drw, x, 0, tabw, m->b.height, m->lrpad / 2, client_get_title(c), 0);
+                appid = client_get_appid(c);
+                icon = NULL;
+                for (j = 0; j < LENGTH(tabicons); j++) {
+                    if (!strcasecmp(appid, tabicons[j].appid)) {
+                        icon = tabicons[j].icon;
+                        break;
+                    }
+                }
+                iconw = icon ? drwl_font_getwidth(m->drw, icon) : 0;
+                pad = m->lrpad / 2;
+                if (icon && pad + iconw + iconspacing < tabw) {
+                    drwl_text(m->drw, x, 0, tabw, m->b.height,
+                            pad + iconw + iconspacing, client_get_title(c), 0);
+                    drwl_text(m->drw, x + pad, 0, iconw, m->b.height, 0, icon, 0);
+                } else {
+                    drwl_text(m->drw, x, 0, tabw, m->b.height,
+                            MIN(pad, tabw), client_get_title(c), 0);
+                }
                 x += tabw;
             }
 		} else {
