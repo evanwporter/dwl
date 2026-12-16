@@ -143,12 +143,12 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* commands */
 static const char *termcmd[] = { "kitty", NULL };
 static const char *menucmd[] = {
-    "bemenu-run",
+    "wmenu-run",
     "-l",
     "10",
     "-p",
     "Run:",
-    "--fn",
+    "-f",
     "JetBrainsMonoNL NFP 13",
     NULL
 };
