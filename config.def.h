@@ -142,16 +142,7 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 
 /* commands */
 static const char *termcmd[] = { "kitty", NULL };
-static const char *menucmd[] = {
-    "wmenu-run",
-    "-l",
-    "10",
-    "-p",
-    "Run:",
-    "-f",
-    "JetBrainsMonoNL NFP 13",
-    NULL
-};
+static const char *menucmd[] = { "dwl-launcher", NULL };
 
 static const Key keys[] = {
 	/* Note that Shift changes certain key codes: 2 -> at, etc. */
